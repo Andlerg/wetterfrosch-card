@@ -1,37 +1,114 @@
 /*!
- * Wetterfrosch TV – Home-Assistant-Wetterkarte
+ * Wetterfrosch TV – Home-Assistant-Wetterkarte / weather card
  * Ein zerstreuter Laubfrosch moderiert das Wetter vor Ihrer Haustür.
+ * A slightly scatterbrained tree frog presents the weather on your doorstep.
  *
  * © Andreas Lerg – www.energiewende-tipps.de
- * Lizenz: MIT (siehe LICENSE). Der Urheberrechtshinweis muss erhalten bleiben.
+ * Lizenz / License: MIT (siehe / see LICENSE). Der Urheberrechtshinweis muss erhalten bleiben.
  */
 (() => {
-const VERSION = "1.0.0";
+const VERSION = "1.1.0";
 const COPYRIGHT = "© Andreas Lerg – www.energiewende-tipps.de", COPY_URL = "https://www.energiewende-tipps.de";
 const SW = 1600, SH = 1000;
 const DEF = {
-  weather: null, sun: "sun.sun", location_name: null,
+  weather: null, sun: "sun.sun", location_name: null, language: "auto",
   outdoor_temperature: null, extra_temperature: null, extra_temperature_name: null, pv_power: null,
   warning_level: null, prewarning_level: null,
 };
 /* ältere Schlüssel aus der Entwicklungsversion weiter akzeptieren */
 const ALIAS = { outdoor: "outdoor_temperature", attic: "extra_temperature", pv: "pv_power", warn: "warning_level", prewarn: "prewarning_level" };
-const WLV = ["", "Wetterwarnung", "Markantes Wetter", "Unwetter", "Extremes Unwetter"];
 const WCOL = ["#4caf50", "#ffeb3b", "#fb8c00", "#e53935", "#8e24aa"];
+
+/* ---------- Sprachen / languages ---------- */
+const I18N = {
+  de: {
+    title: "WETTERFROSCH", ticker: "WETTER-TICKER", onair: "ON AIR", yourWeather: "Ihr Wetter für", feels: "gefühlt",
+    next24: "NÄCHSTE 24 STUNDEN", trend5: "5-TAGE-TREND", loading: "Prognose wird geladen …", rain: "Regen", today: "Heute",
+    index: "Wetterfrosch-Index", idxWords: ["miserabel", "geht so", "ordentlich", "prächtig"], noScript: "Moment … wo ist mein Text?",
+    g: { wind: "WIND", press: "LUFTDRUCK", hum: "FEUCHTE", uv: "UV & WOLKEN", sun: "SONNE", moon: "MOND" },
+    from: "aus", trendWait: "Tendenz wird ermittelt", inH: "in 3 h", high: "Hoch", low: "Tief", normal: "normal", lowHi: ["T", "H"],
+    dew: "Taupunkt", icy: "Glätte!", clouds: "Wolken", uvLow: "UV gering", uvHigh: "Sonnencreme!", daylight: "Tag", fullIn: "voll in", dayAbbr: "T",
+    compass: ["N", "O", "S", "W"], oclock: " Uhr",
+    wl: ["", "Wetterwarnung", "Markantes Wetter", "Unwetter", "Extremes Unwetter"],
+    dwdNone: "DWD · keine Warnung", dwdPre: "DWD · Vorabinfo", dwdLevel: "DWD STUFE", breaking: "EILMELDUNG", dwdWarn: "DWD-WARNUNG", warning: "Warnung",
+    tk: { sunrise: "Sonnenaufgang", sunset: "Sonnenuntergang", measured: "Am Haus gemessen", pv: "PV-Leistung gerade", hum: "Feuchte",
+      lit: "beleuchtet", nextRain: "Nächster Regen ab ca.", noRain: "Kein Regen in den nächsten 24 Stunden", wind: "Wind", windFrom: "aus", until: "bis", of: "von" },
+    cond: { "clear-night": "Sternenklar", cloudy: "Bedeckt", exceptional: "Ausnahmewetter", fog: "Nebel", hail: "Hagel", lightning: "Gewitter",
+      "lightning-rainy": "Gewitter mit Regen", partlycloudy: "Teils bewölkt", pouring: "Starkregen", rainy: "Regen", snowy: "Schnee",
+      "snowy-rainy": "Schneeregen", sunny: "Sonnig", windy: "Windig", "windy-variant": "Windig & wolkig" },
+    dirs: ["N", "NNO", "NO", "ONO", "O", "OSO", "SO", "SSO", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"],
+    dirl: ["Norden", "Nordnordost", "Nordost", "Ostnordost", "Osten", "Ostsüdost", "Südost", "Südsüdost", "Süden", "Südsüdwest", "Südwest", "Westsüdwest", "Westen", "Westnordwest", "Nordwest", "Nordnordwest"],
+    bft: ["Windstille", "leiser Zug", "leichte Brise", "schwache Brise", "mäßige Brise", "frische Brise", "starker Wind", "steifer Wind", "stürmischer Wind", "Sturm", "schwerer Sturm", "orkanartiger Sturm", "Orkan"],
+    moon: ["Neumond", "zunehmende Sichel", "erstes Viertel", "zunehmender Mond", "Vollmond", "abnehmender Mond", "letztes Viertel", "abnehmende Sichel"],
+    area: "Ihren Ort", indoor: "Innen",
+    noWeather: "Keine Wetter-Entität gefunden", pickWeather: "Bitte im Karteneditor eine <code>weather.*</code>-Entität auswählen.",
+  },
+  en: {
+    title: "WEATHER FROG", ticker: "WEATHER TICKER", onair: "ON AIR", yourWeather: "Your weather for", feels: "feels like",
+    next24: "NEXT 24 HOURS", trend5: "5-DAY TREND", loading: "Loading forecast …", rain: "Rain", today: "Today",
+    index: "Weather Frog Index", idxWords: ["miserable", "so-so", "decent", "splendid"], noScript: "Hang on … where's my script?",
+    g: { wind: "WIND", press: "PRESSURE", hum: "HUMIDITY", uv: "UV & CLOUDS", sun: "SUN", moon: "MOON" },
+    from: "from", trendWait: "Determining trend", inH: "in 3 h", high: "High", low: "Low", normal: "normal", lowHi: ["L", "H"],
+    dew: "Dew point", icy: "Icy!", clouds: "Clouds", uvLow: "UV low", uvHigh: "Sunscreen!", daylight: "daylight", fullIn: "full in", dayAbbr: "d",
+    compass: ["N", "E", "S", "W"], oclock: "",
+    wl: ["", "Weather warning", "Significant weather", "Severe weather", "Extreme weather"],
+    dwdNone: "DWD · no warning", dwdPre: "DWD · advance notice", dwdLevel: "DWD LEVEL", breaking: "BREAKING NEWS", dwdWarn: "DWD WARNING", warning: "warning",
+    tk: { sunrise: "Sunrise", sunset: "Sunset", measured: "Measured at the house", pv: "Solar output right now", hum: "Humidity",
+      lit: "illuminated", nextRain: "Next rain from about", noRain: "No rain in the next 24 hours", wind: "Wind", windFrom: "from the", until: "until", of: "of" },
+    cond: { "clear-night": "Clear night", cloudy: "Cloudy", exceptional: "Exceptional", fog: "Fog", hail: "Hail", lightning: "Thunderstorm",
+      "lightning-rainy": "Thunder & rain", partlycloudy: "Partly cloudy", pouring: "Pouring rain", rainy: "Rain", snowy: "Snow",
+      "snowy-rainy": "Sleet", sunny: "Sunny", windy: "Windy", "windy-variant": "Windy & cloudy" },
+    dirs: ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"],
+    dirl: ["north", "north-northeast", "northeast", "east-northeast", "east", "east-southeast", "southeast", "south-southeast", "south", "south-southwest", "southwest", "west-southwest", "west", "west-northwest", "northwest", "north-northwest"],
+    bft: ["calm", "light air", "light breeze", "gentle breeze", "moderate breeze", "fresh breeze", "strong breeze", "near gale", "gale", "strong gale", "storm", "violent storm", "hurricane"],
+    moon: ["new moon", "waxing crescent", "first quarter", "waxing gibbous", "full moon", "waning gibbous", "last quarter", "waning crescent"],
+    area: "your area", indoor: "Indoors",
+    noWeather: "No weather entity found", pickWeather: "Please select a <code>weather.*</code> entity in the card editor.",
+  },
+};
+let L = "de", LOC = "de-DE";
+let UN = { t: "°C", w: "km/h", p: "hPa", r: "mm" };
+const S = () => I18N[L];
+const resolveLang = (cfg, h) => {
+  const want = (cfg && cfg.language && cfg.language !== "auto") ? cfg.language : ((h && ((h.locale && h.locale.language) || h.language)) || "de");
+  return String(want).toLowerCase().startsWith("de") ? "de" : "en";
+};
+const resolveLocale = (lang, h) => {
+  const hl = h && ((h.locale && h.locale.language) || h.language);
+  if (hl && String(hl).toLowerCase().startsWith(lang)) return hl;
+  return lang === "de" ? "de-DE" : "en-GB";
+};
+
+/* ---------- Einheiten / units: intern metrisch, Anzeige in den Einheiten der Wetter-Entität ---------- */
+const toC = (v, u) => v == null ? null : /F/.test(u || "") ? (v - 32) * 5 / 9 : u === "K" ? v - 273.15 : v;
+const KMH = { "km/h": 1, "m/s": 3.6, mph: 1.609344, kn: 1.852, "ft/s": 1.09728, bft: null };
+const toKmh = (v, u) => v == null ? null : v * (KMH[u] || 1);
+const HPA = { hPa: 1, mbar: 1, Pa: 0.01, kPa: 10, inHg: 33.8639, mmHg: 1.33322, psi: 68.9476, cbar: 10, bar: 1000 };
+const toHpa = (v, u) => v == null ? null : v * (HPA[u] || 1);
+const toMm = (v, u) => v == null ? null : u === "in" ? v * 25.4 : u === "cm" ? v * 10 : v;
+const dT = c => c == null ? null : UN.t === "°F" ? c * 9 / 5 + 32 : UN.t === "K" ? c + 273.15 : c;
+const dTd = c => c == null ? null : UN.t === "°F" ? c * 9 / 5 : c; // Temperaturdifferenz
+const dW = k => k == null ? null : k / (KMH[UN.w] || 1);
+const dP = h => h == null ? null : h / (HPA[UN.p] || 1);
+const dR = mm => mm == null ? null : mm / (UN.r === "in" ? 25.4 : UN.r === "cm" ? 10 : 1);
+const pDec = () => ["inHg", "kPa", "psi", "bar"].includes(UN.p) ? 2 : 0;
+
 const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const dhm = d => d.toLocaleString("de-DE", { weekday: "short", hour: "2-digit", minute: "2-digit" });
-const COND = { "clear-night": "Sternenklar", cloudy: "Bedeckt", exceptional: "Ausnahmewetter", fog: "Nebel", hail: "Hagel",
-  lightning: "Gewitter", "lightning-rainy": "Gewitter mit Regen", partlycloudy: "Teils bewölkt", pouring: "Starkregen", rainy: "Regen",
-  snowy: "Schnee", "snowy-rainy": "Schneeregen", sunny: "Sonnig", windy: "Windig", "windy-variant": "Windig & wolkig" };
-const DIRS = ["N", "NNO", "NO", "ONO", "O", "OSO", "SO", "SSO", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
-const DIRL = { N: "Norden", NNO: "Nordnordost", NO: "Nordost", ONO: "Ostnordost", O: "Osten", OSO: "Ostsüdost", SO: "Südost", SSO: "Südsüdost",
-  S: "Süden", SSW: "Südsüdwest", SW: "Südwest", WSW: "Westsüdwest", W: "Westen", WNW: "Westnordwest", NW: "Nordwest", NNW: "Nordnordwest" };
-const f1 = v => v == null || isNaN(v) ? "–" : Number(v).toFixed(1).replace(".", ",");
+const num = (v, d) => v == null || isNaN(v) ? "–" : (L === "de" ? Number(v).toFixed(d).replace(".", ",") : Number(v).toFixed(d));
+const f1 = v => num(v, 1);
 const f0 = v => v == null || isNaN(v) ? "–" : Math.round(v).toString();
-const hm = d => d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
-const dir16 = b => DIRS[Math.round(((b % 360) + 360) % 360 / 22.5) % 16];
-const beaufort = k => [1, 6, 12, 20, 29, 39, 50, 62, 75, 89, 103, 118].findIndex(x => k < x) < 0 ? 12 : [1, 6, 12, 20, 29, 39, 50, 62, 75, 89, 103, 118].findIndex(x => k < x);
-const BFT = ["Windstille", "leiser Zug", "leichte Brise", "schwache Brise", "mäßige Brise", "frische Brise", "starker Wind", "steifer Wind", "stürmischer Wind", "Sturm", "schwerer Sturm", "orkanartiger Sturm", "Orkan"];
+const fT = c => f1(dT(c)), fT0 = c => f0(dT(c));
+const fW = k => f0(dW(k));
+const fP = h => num(dP(h), pDec()), fPd = h => num(dP(h), pDec() ? 2 : 1);
+const fR = mm => num(dR(mm), UN.r === "in" ? 2 : 1);
+const hm = d => d.toLocaleTimeString(LOC, { hour: L === "de" ? "2-digit" : "numeric", minute: "2-digit" });
+const dhm = d => d.toLocaleString(LOC, { weekday: "short", hour: L === "de" ? "2-digit" : "numeric", minute: "2-digit" });
+const hourLbl = d => { if (L === "de") return `${d.getHours()} h`; const t = d.toLocaleTimeString(LOC, { hour: "numeric" }); return /^\d+$/.test(t) ? `${t}:00` : t; };
+const dirIdx = b => Math.round(((b % 360) + 360) % 360 / 22.5) % 16;
+const dir16 = b => S().dirs[dirIdx(b)];
+const dirLong = b => S().dirl[dirIdx(b)];
+const BFT_LIM = [1, 6, 12, 20, 29, 39, 50, 62, 75, 89, 103, 118];
+const beaufort = k => { const i = BFT_LIM.findIndex(x => k < x); return i < 0 ? 12 : i; };
 const wet = c => /rain|pour|snow|hail|lightning/.test(c || "");
 
 /* Sonnenauf-/untergang (NOAA-Näherung) für Tageslänge gestern/heute */
@@ -39,8 +116,8 @@ function sunTimes(date, lat, lon) {
   const rad = Math.PI / 180, d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate(), 12));
   const n = Math.round((d - Date.UTC(2000, 0, 1, 12)) / 864e5), Js = n - lon / 360;
   const M = (357.5291 + 0.98560028 * Js) % 360, C = 1.9148 * Math.sin(M * rad) + 0.02 * Math.sin(2 * M * rad) + 0.0003 * Math.sin(3 * M * rad);
-  const L = (M + C + 180 + 102.9372) % 360, Jt = 2451545 + Js + 0.0053 * Math.sin(M * rad) - 0.0069 * Math.sin(2 * L * rad);
-  const dec = Math.asin(Math.sin(L * rad) * Math.sin(23.44 * rad));
+  const Lm = (M + C + 180 + 102.9372) % 360, Jt = 2451545 + Js + 0.0053 * Math.sin(M * rad) - 0.0069 * Math.sin(2 * Lm * rad);
+  const dec = Math.asin(Math.sin(Lm * rad) * Math.sin(23.44 * rad));
   const cw = (Math.sin(-0.833 * rad) - Math.sin(lat * rad) * Math.sin(dec)) / (Math.cos(lat * rad) * Math.cos(dec));
   const w = Math.acos(Math.max(-1, Math.min(1, cw))) / rad, toDate = j => new Date((j - 2440587.5) * 864e5);
   return { rise: toDate(Jt - w / 360), set: toDate(Jt + w / 360) };
@@ -48,8 +125,7 @@ function sunTimes(date, lat, lon) {
 function moon(d) {
   const syn = 29.530588853, age = (((d - Date.UTC(2000, 0, 6, 18, 14)) / 864e5) % syn + syn) % syn;
   const ill = (1 - Math.cos(2 * Math.PI * age / syn)) / 2;
-  const names = ["Neumond", "zunehmende Sichel", "erstes Viertel", "zunehmender Mond", "Vollmond", "abnehmender Mond", "letztes Viertel", "abnehmende Sichel"];
-  return { age, ill, name: names[Math.floor((age / syn) * 8 + 0.5) % 8], waxing: age < syn / 2, toFull: ((syn / 2 - age) + syn) % syn };
+  return { age, ill, name: S().moon[Math.floor((age / syn) * 8 + 0.5) % 8], waxing: age < syn / 2, toFull: ((syn / 2 - age) + syn) % syn };
 }
 
 /* kleine Wetter-Icons */
@@ -79,6 +155,74 @@ function icon(c, s = 1) {
   return `<g transform="scale(${s})">${g}</g>`;
 }
 
+/* ---------- Sprüche / quips ---------- */
+function quipsDe(D) {
+  const c = D.c, t = D.t, q = [], dir = D.wb != null ? dirLong(D.wb) : "", top = D.warns[0];
+  if (top) {
+    const ev = (top.event || "").toUpperCase();
+    if (top.level >= 3) q.push(`EILMELDUNG! Der DWD warnt vor ${ev} – Stufe ${top.level}! Bitte bleiben Sie drinnen. Ich bleibe auch drinnen. Unter dem Pult.`);
+    else if (top.level === 2) q.push(`Achtung, Achtung! Amtliche Warnung vor ${ev}. Ich wiederhole: ${ev}! … Hat jemand meine Notfallkarte gesehen?`);
+    else q.push(`Der Wetterdienst meldet: ${(top.headline || "").replace(/^Amtliche /, "")}. Keine Panik. Ich hab nur kurz … Panik.`);
+    if (top.end) q.push(`Die Warnung gilt bis ${dhm(top.end)} Uhr. Bis dahin halte ich mich an meiner Leiter fest.`);
+  } else if (D.pre[0]) q.push(`Vorabinformation vom DWD: ${D.pre[0].event || "Wetterwarnung"} könnte kommen. Ich bereite mich mental schon mal vor.`);
+  else if (D.dwd) q.push(`Der Deutsche Wetterdienst hat für ${D.loc} gerade keine Warnung. Ich habe trotzdem vorsichtshalber Gummistiefel an.`);
+  if (c === "sunny") q.push(`Sonne pur! Ich hab's ja gesagt. Also … ich hätte es gesagt, wenn ich meine Karten gefunden hätte.`);
+  if (c === "clear-night") q.push(`Sternenklare Nacht. Perfekt zum Sternegucken – ich seh allerdings nur meine Brille beschlagen.`);
+  if (c === "partlycloudy") q.push(`Mal Sonne, mal Wolke. So wie meine Laune vor dem ersten Kaffee.`);
+  if (c === "cloudy") q.push(`Grau in grau – passend zu meinem Lieblingssakko.`);
+  if (c === "fog") q.push(`Nebel! Ich sehe nichts. Nicht mal den Teleprompter. Wo bin ich?`);
+  if (/rain|pour/.test(c)) q.push(`Regen! Gut für den Garten, schlecht für meine Frisur.`);
+  if (/snow/.test(c)) q.push(`Schnee! Endlich darf ich den Schlitten aus dem Requisitenlager holen.`);
+  if (/lightning/.test(c)) q.push(`Gewitter! Kollege Kamera, bitte nicht an die Antenne fassen.`);
+  if (t != null && t < 3) q.push(`${fT(t)} Grad. Haben Sie meine Mütze gesehen? Ach, die hab ich auf. Gut.`);
+  if (t != null && t > 26) q.push(`${fT(t)} Grad! Ich mache ab jetzt nur noch Wetter aus dem Planschbecken.`);
+  if (D.feel != null && t != null && D.feel < t - 2) q.push(`Fühlt sich an wie ${fT(D.feel)} Grad. Der Wind aus ${dir} kennt keine Gnade.`);
+  if (D.ws >= 30) q.push(`Wind mit ${fW(D.ws)} ${UN.w} aus ${dir}. Halten Sie Ihre Mülltonnen fest – und Ihren Wetterfrosch!`);
+  if (D.nextRain && !wet(c)) q.push(`Schirm bereitlegen: Ab etwa ${hm(new Date(D.nextRain.datetime))} Uhr könnte es tröpfeln.`);
+  if (!D.nextRain && !wet(c)) q.push(`In den nächsten 24 Stunden bleibt es trocken. Zumindest draußen – mein Kaffee ist schon wieder übergeschwappt.`);
+  if (D.pv != null && D.pv > 1500) q.push(`Ihre Solaranlage liefert gerade ${f1(D.pv / 1000)} kW. Ich nehme das als persönliches Kompliment.`);
+  if (D.dlDiff != null) q.push(`Der Tag ist heute ${Math.abs(Math.round(D.dlDiff * 60))} Sekunden ${D.dlDiff < 0 ? "kürzer" : "länger"} als gestern. Ich hab nachgezählt. Zweimal.`);
+  if (D.p != null && D.p3 != null) { const d = D.p - D.p3; q.push(Math.abs(d) < 1 ? `Luftdruck ${fP(D.p)} ${UN.p}, ziemlich stabil. Wie meine Beziehung zu dieser Leiter.` : d > 0 ? `Der Luftdruck steigt – ${fPd(d)} ${UN.p} in drei Stunden. Ich klettere vorsichtshalber eine Sprosse höher.` : `Der Luftdruck fällt um ${fPd(-d)} ${UN.p} in drei Stunden. Ich steige lieber schon mal runter.`); }
+  if (D.dew != null && t != null && D.dew < 0 && t < 3) q.push(`Taupunkt ${fT(D.dew)} Grad – Achtung, Reif und Glätte! Das gilt auch für meine Pointe.`);
+  if (D.moon) q.push(`Der Mond ist zu ${Math.round(D.moon.ill * 100)} % beleuchtet – ${D.moon.name}. Ich bin zu 100 % unvorbereitet.`);
+  if (D.extra != null) q.push(`${D.extraName}: ${fT(D.extra)} Grad. Ich wollte nur sagen: Ich weiß Bescheid.`);
+  if (D.out != null && t != null && Math.abs(D.out - t) >= 2) q.push(`Ihr eigenes Thermometer sagt ${fT(D.out)} Grad, mein Wetterdienst ${fT(t)}. Ich halte mich da raus.`);
+  return q;
+}
+function quipsEn(D) {
+  const c = D.c, t = D.t, q = [], dir = D.wb != null ? dirLong(D.wb) : "", top = D.warns[0], deg = UN.t === "°F" ? "°F" : "degrees";
+  if (top) {
+    const ev = (top.event || "").toUpperCase();
+    if (top.level >= 3) q.push(`BREAKING NEWS! The DWD warns of ${ev} – level ${top.level}! Please stay indoors. I'm staying indoors too. Under the desk.`);
+    else if (top.level === 2) q.push(`Attention, attention! Official warning: ${ev}. I repeat: ${ev}! … Has anyone seen my emergency cue card?`);
+    else q.push(`The weather service has issued a level 1 warning: ${ev}. Don't panic. I'm only panicking a tiny bit.`);
+    if (top.end) q.push(`The warning is in force until ${dhm(top.end)}. Until then, I'm holding on to my ladder.`);
+  } else if (D.pre[0]) q.push(`Heads-up from the DWD: ${D.pre[0].event || "a weather warning"} might be on its way. I'm mentally preparing already.`);
+  else if (D.dwd) q.push(`No weather warnings for ${D.loc} right now. I'm wearing my wellies anyway. Just in case.`);
+  if (c === "sunny") q.push(`Sunshine galore! I predicted that. Well … I would have, if I'd found my cue cards.`);
+  if (c === "clear-night") q.push(`A clear night. Perfect for stargazing – although all I can see is my steamed-up glasses.`);
+  if (c === "partlycloudy") q.push(`Sun, then cloud, then sun again. Just like my mood before the first coffee.`);
+  if (c === "cloudy") q.push(`Grey on grey – it matches my favourite jacket perfectly.`);
+  if (c === "fog") q.push(`Fog! I can't see a thing. Not even the teleprompter. Where am I?`);
+  if (/rain|pour/.test(c)) q.push(`Rain! Lovely for the garden, terrible for my hairdo.`);
+  if (/snow/.test(c)) q.push(`Snow! Finally an excuse to get the sledge out of the props room.`);
+  if (/lightning/.test(c)) q.push(`Thunderstorm! Camera crew, please don't touch the antenna.`);
+  if (t != null && t < 3) q.push(`${fT(t)} ${deg}. Has anyone seen my woolly hat? Oh, I'm wearing it. Good.`);
+  if (t != null && t > 26) q.push(`${fT(t)} ${deg}! From now on I'm presenting from the paddling pool.`);
+  if (D.feel != null && t != null && D.feel < t - 2) q.push(`Feels like ${fT(D.feel)} ${deg}. That wind from the ${dir} shows no mercy.`);
+  if (D.ws >= 30) q.push(`Winds of ${fW(D.ws)} ${UN.w} from the ${dir}. Hold on to your bins – and to your weather frog!`);
+  if (D.nextRain && !wet(c)) q.push(`Keep your umbrella handy: it might start drizzling around ${hm(new Date(D.nextRain.datetime))}.`);
+  if (!D.nextRain && !wet(c)) q.push(`Dry for the next 24 hours. Outside, at least – I've just spilled my coffee again.`);
+  if (D.pv != null && D.pv > 1500) q.push(`Your solar panels are producing ${f1(D.pv / 1000)} kW right now. I'm taking that as a personal compliment.`);
+  if (D.dlDiff != null) q.push(`Today is ${Math.abs(Math.round(D.dlDiff * 60))} seconds ${D.dlDiff < 0 ? "shorter" : "longer"} than yesterday. I counted. Twice.`);
+  if (D.p != null && D.p3 != null) { const d = D.p - D.p3; q.push(Math.abs(d) < 1 ? `Pressure ${fP(D.p)} ${UN.p}, nice and steady. Like my relationship with this ladder.` : d > 0 ? `Pressure is rising – up ${fPd(d)} ${UN.p} in three hours. I'll climb one rung higher, just to be safe.` : `Pressure has dropped ${fPd(-d)} ${UN.p} in three hours. I'd better start climbing down.`); }
+  if (D.dew != null && t != null && D.dew < 0 && t < 3) q.push(`Dew point ${fT(D.dew)} ${deg} – watch out for frost and black ice! That goes for my punchlines too.`);
+  if (D.moon) q.push(`The moon is ${Math.round(D.moon.ill * 100)} % illuminated – ${D.moon.name}. I am 100 % unprepared.`);
+  if (D.extra != null) q.push(`${D.extraName}: ${fT(D.extra)} ${deg}. Just saying – I know things.`);
+  if (D.out != null && t != null && Math.abs(D.out - t) >= 2) q.push(`Your own thermometer says ${fT(D.out)} ${deg}, my weather service says ${fT(t)}. I'm staying out of this.`);
+  return q;
+}
+
 class WetterfroschCard extends HTMLElement {
   static getConfigElement() { return document.createElement("wetterfrosch-card-editor"); }
   static getStubConfig(h) { const w = Object.keys((h && h.states) || {}).find(e => e.startsWith("weather.")); return w ? { weather: w } : {}; }
@@ -97,7 +241,8 @@ class WetterfroschCard extends HTMLElement {
   set hass(h) {
     this._hass = h;
     if (!this._unsub) this._subscribe();
-    const sig = [this._wid, this._c.warning_level, this._c.prewarning_level].map(i => (h.states[i] || {}).last_updated).join("|") + "|" + Math.floor(Date.now() / 600000);
+    const sig = [this._wid, this._c.warning_level, this._c.prewarning_level].map(i => (h.states[i] || {}).last_updated).join("|") + "|" + Math.floor(Date.now() / 600000)
+      + "|" + resolveLang(this._c, h);
     if (sig !== this._sig) { this._sig = sig; this._render(); }
   }
   connectedCallback() {
@@ -131,36 +276,44 @@ class WetterfroschCard extends HTMLElement {
     if (!st) return; const s = (this.clientWidth || SW) / SW; st.style.transform = `scale(${s})`; wr.style.height = SH * s + "px";
   }
   _v(id) { if (!id) return null; const s = this._hass.states[id]; if (!s || ["unknown", "unavailable", ""].includes(s.state)) return null; const v = parseFloat(s.state); return isNaN(v) ? null : v; }
+  _vC(id) { const v = this._v(id); return v == null ? null : toC(v, (this._hass.states[id].attributes || {}).unit_of_measurement || "°C"); }
   _pvW() {
     const id = this._c.pv_power, v = this._v(id); if (v == null) return null;
     const u = ((this._hass.states[id].attributes || {}).unit_of_measurement || "W").toLowerCase();
     return u === "kw" ? v * 1000 : u === "mw" ? v * 1e6 : v;
   }
   _name(id, fb) { const s = id && this._hass.states[id]; return (s && s.attributes.friendly_name) || fb; }
+  _setLang() { L = resolveLang(this._c, this._hass); LOC = resolveLocale(L, this._hass); }
   _tick() {
-    const el = this.shadowRoot && this.shadowRoot.getElementById("clock"); if (el) el.textContent = new Date().toLocaleTimeString("de-DE");
+    const el = this.shadowRoot && this.shadowRoot.getElementById("clock"); if (!el) return;
+    this._setLang(); el.textContent = new Date().toLocaleTimeString(LOC);
   }
 
   _data() {
     const h = this._hass, w = h.states[this._wid] || { attributes: {} }, a = w.attributes, sun = h.states[this._c.sun] || { attributes: {} };
-    const t = a.temperature, ws = a.wind_speed || 0, hum = a.humidity;
+    const cfgU = (h.config && h.config.unit_system) || {};
+    UN = { t: a.temperature_unit || cfgU.temperature || "°C", w: a.wind_speed_unit || cfgU.wind_speed || "km/h",
+      p: a.pressure_unit || cfgU.pressure || "hPa", r: a.precipitation_unit || cfgU.accumulated_precipitation || "mm" };
+    const T = v => toC(v, UN.t), Wk = v => toKmh(v, UN.w), P = v => toHpa(v, UN.p), R = v => toMm(v, UN.r);
+    const t = T(a.temperature), ws = Wk(a.wind_speed) || 0, hum = a.humidity;
     let feel = t;
     if (t != null && t <= 10 && ws > 4.8) feel = 13.12 + 0.6215 * t - 11.37 * Math.pow(ws, .16) + 0.3965 * t * Math.pow(ws, .16);
-    else if (t != null && t >= 27 && hum != null) { const T = t * 9 / 5 + 32, R = hum; feel = ((-42.379 + 2.04901523 * T + 10.14333127 * R - .22475541 * T * R - .00683783 * T * T - .05481717 * R * R + .00122874 * T * T * R + .00085282 * T * R * R - .00000199 * T * T * R * R) - 32) * 5 / 9; }
+    else if (t != null && t >= 27 && hum != null) { const TF = t * 9 / 5 + 32, Rh = hum; feel = ((-42.379 + 2.04901523 * TF + 10.14333127 * Rh - .22475541 * TF * Rh - .00683783 * TF * TF - .05481717 * Rh * Rh + .00122874 * TF * TF * Rh + .00085282 * TF * Rh * Rh - .00000199 * TF * TF * Rh * Rh) - 32) * 5 / 9; }
     const lat = h.config.latitude, lon = h.config.longitude, now = new Date();
     const st = sunTimes(now, lat, lon), sy = sunTimes(new Date(now - 864e5), lat, lon);
     const dl = (st.set - st.rise) / 6e4, dly = (sy.set - sy.rise) / 6e4;
     const day = (sun.attributes.elevation != null ? sun.attributes.elevation > -3 : now > st.rise && now < st.set);
-    const hourly = (this._hourly || []).filter(x => Date.parse(x.datetime) >= now - 36e5).slice(0, 24);
-    const daily = (this._daily || []).slice(0, 6);
+    const norm = x => Object.assign({}, x, { temperature: T(x.temperature), templow: x.templow != null ? T(x.templow) : null, precipitation: R(x.precipitation || 0) });
+    const hourly = (this._hourly || []).filter(x => Date.parse(x.datetime) >= now - 36e5).slice(0, 24).map(norm);
+    const daily = (this._daily || []).slice(0, 6).map(norm);
     const today = daily[0] || {};
     const rain24 = hourly.reduce((s, x) => s + (x.precipitation || 0), 0);
     const nextRain = hourly.find(x => (x.precipitation || 0) >= 0.2);
-    return { w, a, c: w.state, t, feel, ws, gust: a.wind_gust_speed, wb: a.wind_bearing, hum, dew: a.dew_point, p: a.pressure, uv: a.uv_index, cc: a.cloud_coverage,
+    return { w, a, c: w.state, t, feel, ws, wb: a.wind_bearing, hum, dew: T(a.dew_point), p: P(a.pressure), uv: a.uv_index, cc: a.cloud_coverage,
       sun, st, dl, dlDiff: dl - dly, day, hourly, daily, today, rain24, nextRain, moon: moon(now),
-      out: this._v(this._c.outdoor_temperature), extra: this._v(this._c.extra_temperature),
-      extraName: this._c.extra_temperature_name || this._name(this._c.extra_temperature, "Innen"), pv: this._pvW(), p3: this._p3,
-      loc: this._c.location_name || h.config.location_name || "Ihren Ort", dwd: !!this._c.warning_level,
+      out: this._vC(this._c.outdoor_temperature), extra: this._vC(this._c.extra_temperature),
+      extraName: this._c.extra_temperature_name || this._name(this._c.extra_temperature, S().indoor), pv: this._pvW(), p3: P(this._p3),
+      loc: this._c.location_name || h.config.location_name || S().area, dwd: !!this._c.warning_level,
       warns: this._warns(this._c.warning_level), pre: this._warns(this._c.prewarning_level) };
   }
   _warns(id) {
@@ -172,40 +325,6 @@ class WetterfroschCard extends HTMLElement {
     return out.sort((x, y) => y.level - x.level);
   }
 
-  _quips(D) {
-    const c = D.c, t = D.t, q = [], dir = D.wb != null ? DIRL[dir16(D.wb)] : "";
-    const top = D.warns[0];
-    if (top) {
-      const ev = (top.event || "").toUpperCase();
-      if (top.level >= 3) q.push(`EILMELDUNG! Der DWD warnt vor ${ev} – Stufe ${top.level}! Bitte bleiben Sie drinnen. Ich bleibe auch drinnen. Unter dem Pult.`);
-      else if (top.level === 2) q.push(`Achtung, Achtung! Amtliche Warnung vor ${ev}. Ich wiederhole: ${ev}! … Hat jemand meine Notfallkarte gesehen?`);
-      else q.push(`Der Wetterdienst meldet: ${top.headline.replace(/^Amtliche /, "")}. Keine Panik. Ich hab nur kurz … Panik.`);
-      if (top.end) q.push(`Die Warnung gilt bis ${dhm(top.end)} Uhr. Bis dahin halte ich mich an meiner Leiter fest.`);
-    } else if (D.pre[0]) q.push(`Vorabinformation vom DWD: ${D.pre[0].event || "Wetterwarnung"} könnte kommen. Ich bereite mich mental schon mal vor.`);
-    else if (D.dwd) q.push(`Der Deutsche Wetterdienst hat für ${D.loc} gerade keine Warnung. Ich habe trotzdem vorsichtshalber Gummistiefel an.`);
-    if (c === "sunny") q.push(`Sonne pur! Ich hab's ja gesagt. Also … ich hätte es gesagt, wenn ich meine Karten gefunden hätte.`);
-    if (c === "clear-night") q.push(`Sternenklare Nacht. Perfekt zum Sternegucken – ich seh allerdings nur meine Brille beschlagen.`);
-    if (c === "partlycloudy") q.push(`Mal Sonne, mal Wolke. So wie meine Laune vor dem ersten Kaffee.`);
-    if (c === "cloudy") q.push(`Grau in grau – passend zu meinem Lieblingssakko.`);
-    if (c === "fog") q.push(`Nebel! Ich sehe nichts. Nicht mal den Teleprompter. Wo bin ich?`);
-    if (/rain|pour/.test(c)) q.push(`Regen! Gut für den Garten, schlecht für meine Frisur.`);
-    if (/snow/.test(c)) q.push(`Schnee! Endlich darf ich den Schlitten aus dem Requisitenlager holen.`);
-    if (/lightning/.test(c)) q.push(`Gewitter! Kollege Kamera, bitte nicht an die Antenne fassen.`);
-    if (t != null && t < 3) q.push(`${f1(t)} Grad. Haben Sie meine Mütze gesehen? Ach, die hab ich auf. Gut.`);
-    if (t != null && t > 26) q.push(`${f1(t)} Grad! Ich mache ab jetzt nur noch Wetter aus dem Planschbecken.`);
-    if (D.feel != null && t != null && D.feel < t - 2) q.push(`Fühlt sich an wie ${f1(D.feel)} Grad. Der Wind aus ${dir} kennt keine Gnade.`);
-    if (D.ws >= 30) q.push(`Wind mit ${f0(D.ws)} km/h aus ${dir}. Halten Sie Ihre Mülltonnen fest – und Ihren Wetterfrosch!`);
-    if (D.nextRain && !wet(c)) q.push(`Schirm bereitlegen: Ab etwa ${hm(new Date(D.nextRain.datetime))} Uhr könnte es tröpfeln.`);
-    if (!D.nextRain && !wet(c)) q.push(`In den nächsten 24 Stunden bleibt es trocken. Zumindest draußen – mein Kaffee ist schon wieder übergeschwappt.`);
-    if (D.pv != null && D.pv > 1500) q.push(`Ihre Solaranlage liefert gerade ${f1(D.pv / 1000)} kW. Ich nehme das als persönliches Kompliment.`);
-    if (D.dlDiff != null) q.push(`Der Tag ist heute ${Math.abs(Math.round(D.dlDiff * 60))} Sekunden ${D.dlDiff < 0 ? "kürzer" : "länger"} als gestern. Ich hab nachgezählt. Zweimal.`);
-    if (D.p != null && D.p3 != null) { const d = D.p - D.p3; q.push(Math.abs(d) < 1 ? `Luftdruck ${f0(D.p)} hPa, ziemlich stabil. Wie meine Beziehung zu dieser Leiter.` : d > 0 ? `Der Luftdruck steigt – ${f1(d)} hPa in drei Stunden. Ich klettere vorsichtshalber eine Sprosse höher.` : `Der Luftdruck fällt um ${f1(-d)} hPa in drei Stunden. Ich steige lieber schon mal runter.`); }
-    if (D.dew != null && t != null && D.dew < 0 && t < 3) q.push(`Taupunkt ${f1(D.dew)} Grad – Achtung, Reif und Glätte! Das gilt auch für meine Pointe.`);
-    if (D.moon) q.push(`Der Mond ist zu ${Math.round(D.moon.ill * 100)} % beleuchtet – ${D.moon.name}. Ich bin zu 100 % unvorbereitet.`);
-    if (D.extra != null) q.push(`${D.extraName}: ${f1(D.extra)} Grad. Ich wollte nur sagen: Ich weiß Bescheid.`);
-    if (D.out != null && t != null && Math.abs(D.out - t) >= 2) q.push(`Ihr eigenes Thermometer sagt ${f1(D.out)} Grad, mein Wetterdienst ${f1(t)}. Ich halte mich da raus.`);
-    return q;
-  }
   _nextQuip() {
     if (!this._q || !this._q.length) return;
     this._qi = ((this._qi || 0) + 1) % this._q.length;
@@ -230,7 +349,7 @@ class WetterfroschCard extends HTMLElement {
       <g clip-path="url(#scrClip)"><rect width="960" height="430" fill="url(#scrSky)"/>`;
     if (!day && !wet(c)) { let st = ""; for (let i = 0; i < 60; i++) st += `<circle cx="${(i * 157) % 960}" cy="${(i * 89) % 240}" r="${1 + (i % 3) * .5}" fill="#fff" class="${i % 4 ? "" : "tw"}" style="animation-delay:${(i % 7) * .5}s"/>`;
       s += `<g opacity="${c === "clear-night" ? 1 : .35}">${st}</g><g transform="translate(780 90)"><circle r="34" fill="#f4efd6"/><circle cx="14" cy="-8" r="31" fill="${sky[0]}" opacity="${1 - D.moon.ill}"/></g>`; }
-    if (day && !wet(c) && c !== "fog" && c !== "cloudy") s += `<g transform="translate(790 100)"><g class="spin">${[...Array(12)].map((_, i) => `<path d="M0 -62 L7 -88 L-7 -88Z" fill="#ffe27a" opacity=".85" transform="rotate(${i * 30})"/>`).join("")}</g><circle r="48" fill="#ffd84d"/><circle r="48" fill="url(#none)" stroke="#fff3b0" stroke-width="6" opacity=".6"/></g>`;
+    if (day && !wet(c) && c !== "fog" && c !== "cloudy") s += `<g transform="translate(790 100)"><g class="spin">${[...Array(12)].map((_, i) => `<path d="M0 -62 L7 -88 L-7 -88Z" fill="#ffe27a" opacity=".85" transform="rotate(${i * 30})"/>`).join("")}</g><circle r="48" fill="#ffd84d"/><circle r="48" fill="none" stroke="#fff3b0" stroke-width="6" opacity=".6"/></g>`;
     const nCl = { sunny: 1, "clear-night": 0, partlycloudy: 4, cloudy: 7, fog: 3, rainy: 7, pouring: 8, snowy: 6, "snowy-rainy": 7, hail: 7, lightning: 7, "lightning-rainy": 8, windy: 4, "windy-variant": 6 }[c] ?? 4;
     const clc = wet(c) || c === "cloudy" ? "#c6ced8" : "#ffffff", dur = Math.max(18, 90 - ws * 1.5);
     for (let i = 0; i < nCl; i++) { const y = 40 + (i * 37) % 150, sc = .8 + (i % 3) * .35;
@@ -265,7 +384,7 @@ class WetterfroschCard extends HTMLElement {
     g += `<g transform="translate(0 0)" stroke="#a87d4f" stroke-width="9" stroke-linecap="round"><line x1="-70" y1="0" x2="-48" y2="-150"/><line x1="70" y1="0" x2="48" y2="-150"/>
       <line x1="-48" y1="-150" x2="48" y2="-150"/></g>
       <g fill="#c49a68">${[0, 1, 2, 3].map(k => `<rect x="${-66 + k * 3}" y="${-12 - k * 45}" width="${132 - k * 6}" height="12" rx="4"/>`).join("")}</g>
-      <rect x="-118" y="20" width="236" height="30" rx="15" fill="#fffaf2" stroke="#efc796" stroke-width="2"/><text x="0" y="41" text-anchor="middle" class="idx">Wetterfrosch-Index ${lvl}/3</text>`;
+      <rect x="-130" y="20" width="260" height="30" rx="15" fill="#fffaf2" stroke="#efc796" stroke-width="2"/><text x="0" y="41" text-anchor="middle" class="idx">${S().index} ${lvl}/3</text>`;
     // Frosch auf Sprosse lvl
     g += `<g class="frog" style="transform:translateY(${-12 - lvl * 45}px)"><g class="${wl >= 2 ? "panic" : ""}">`;
     // Beine & Füße
@@ -311,7 +430,7 @@ class WetterfroschCard extends HTMLElement {
   }
 
   _hourlyPanel(D) {
-    const H = D.hourly; if (!H.length) return `<text x="20" y="120" class="pl">Prognose wird geladen …</text>`;
+    const H = D.hourly; if (!H.length) return `<text x="20" y="120" class="pl">${S().loading}</text>`;
     const W = 560, top = 60, ph = 120, ts = H.map(x => x.temperature), lo = Math.floor(Math.min(...ts) - 1), hi = Math.ceil(Math.max(...ts) + 1);
     const X = i => 30 + i * (W - 50) / (H.length - 1), Y = v => top + (1 - (v - lo) / (hi - lo || 1)) * ph;
     let s = "", path = "", maxP = Math.max(2, ...H.map(x => x.precipitation || 0));
@@ -320,93 +439,95 @@ class WetterfroschCard extends HTMLElement {
     s += `<path d="${path} L${X(H.length - 1)} ${top + ph} L${X(0)} ${top + ph}Z" fill="url(#tempG)" opacity=".5"/><path d="${path}" fill="none" stroke="#f28c28" stroke-width="4" stroke-linejoin="round"/>`;
     H.forEach((x, i) => { if (i % 3) return; const d = new Date(x.datetime);
       s += `<g transform="translate(${X(i)} ${top - 22})">${icon(x.condition, .8)}</g><circle cx="${X(i)}" cy="${Y(x.temperature)}" r="4.5" fill="#f28c28" stroke="#fff" stroke-width="2"/>
-        <text x="${X(i)}" y="${Y(x.temperature) - 10}" text-anchor="middle" class="pv">${f0(x.temperature)}°</text>
-        <text x="${X(i)}" y="${top + ph + 72}" text-anchor="middle" class="pl">${d.getHours()} h</text>`; });
-    return s + `<text x="${W - 10}" y="${top + ph + 46}" text-anchor="end" class="pl rn">Regen: ${f1(D.rain24)} mm/24 h</text>`;
+        <text x="${X(i)}" y="${Y(x.temperature) - 10}" text-anchor="middle" class="pv">${fT0(x.temperature)}°</text>
+        <text x="${X(i)}" y="${top + ph + 72}" text-anchor="middle" class="pl">${hourLbl(d)}</text>`; });
+    return s + `<text x="${W - 10}" y="${top + ph + 46}" text-anchor="end" class="pl rn">${S().rain}: ${fR(D.rain24)} ${UN.r}/24 h</text>`;
   }
   _dailyPanel(D) {
-    const d = D.daily; if (!d.length) return `<text x="20" y="120" class="pl">Prognose wird geladen …</text>`;
+    const d = D.daily; if (!d.length) return `<text x="20" y="120" class="pl">${S().loading}</text>`;
     const days = d.slice(0, 5), w = 72; let s = "";
     const lo = Math.min(...days.map(x => x.templow ?? x.temperature)), hi = Math.max(...days.map(x => x.temperature));
-    days.forEach((x, i) => { const cx = 40 + i * w, dt = new Date(x.datetime), nm = i === 0 ? "Heute" : dt.toLocaleDateString("de-DE", { weekday: "short" });
+    days.forEach((x, i) => { const cx = 40 + i * w, dt = new Date(x.datetime), nm = i === 0 ? S().today : dt.toLocaleDateString(LOC, { weekday: "short" });
       const y1 = 128 + (1 - ((x.temperature - lo) / (hi - lo || 1))) * 56, y2 = 128 + (1 - (((x.templow ?? x.temperature) - lo) / (hi - lo || 1))) * 56;
-      s += `<text x="${cx}" y="40" text-anchor="middle" class="pd">${nm}</text><g transform="translate(${cx} 70)">${icon(x.condition, 1)}</g>
+      s += `<text x="${cx}" y="40" text-anchor="middle" class="pd">${esc(nm)}</text><g transform="translate(${cx} 70)">${icon(x.condition, 1)}</g>
         <rect x="${cx - 5}" y="${y1}" width="10" height="${Math.max(6, y2 - y1)}" rx="5" fill="url(#barG)"/>
-        <text x="${cx}" y="${y1 - 8}" text-anchor="middle" class="pv">${f0(x.temperature)}°</text>
-        <text x="${cx}" y="${y2 + Math.max(6, 0) + 20}" text-anchor="middle" class="pl">${f0(x.templow)}°</text>
-        <text x="${cx}" y="236" text-anchor="middle" class="pl rn">${x.precipitation ? f1(x.precipitation) + " mm" : "–"}</text>`; });
+        <text x="${cx}" y="${y1 - 8}" text-anchor="middle" class="pv">${fT0(x.temperature)}°</text>
+        <text x="${cx}" y="${y2 + 26}" text-anchor="middle" class="pl">${fT0(x.templow)}°</text>
+        <text x="${cx}" y="236" text-anchor="middle" class="pl rn">${x.precipitation ? fR(x.precipitation) + " " + UN.r : "–"}</text>`; });
     return s;
   }
   _gauges(D) {
-    const gW = 260; let s = "";
+    const gW = 260, X = S(); let s = "";
     const box = (i, title, inner, sub) => `<g transform="translate(${20 + i * gW} 0)"><rect x="0" y="0" width="${gW - 14}" height="96" rx="14" class="gbox"/>
       <text x="14" y="22" class="gt">${title}</text>${inner}<text x="14" y="86" class="gs">${sub}</text></g>`;
     // Wind
     const bf = beaufort(D.ws || 0), dirTxt = D.wb != null ? dir16(D.wb) : "–";
-    s += box(0, "WIND", `<g transform="translate(206 46)"><circle r="30" class="dial"/>${["N", "O", "S", "W"].map((n, k) => `<text x="${Math.sin(k * Math.PI / 2) * 24}" y="${-Math.cos(k * Math.PI / 2) * 24 + 4}" text-anchor="middle" class="tiny">${n}</text>`).join("")}
+    s += box(0, X.g.wind, `<g transform="translate(206 46)"><circle r="30" class="dial"/>${X.compass.map((n, k) => `<text x="${Math.sin(k * Math.PI / 2) * 24}" y="${-Math.cos(k * Math.PI / 2) * 24 + 4}" text-anchor="middle" class="tiny">${n}</text>`).join("")}
       <g transform="rotate(${(D.wb ?? 0) + 180})"><path d="M0 -30 L7 6 L0 0 L-7 6Z" fill="#ff6b4a"/></g></g>
-      <text x="14" y="60" class="gv">${f0(D.ws)}<tspan class="gu"> km/h</tspan></text>`, `aus ${dirTxt} · ${bf} Bft, ${BFT[bf]}`);
+      <text x="14" y="60" class="gv">${fW(D.ws)}<tspan class="gu"> ${UN.w}</tspan></text>`, `${X.from} ${dirTxt} · ${bf} Bft, ${X.bft[bf]}`);
     // Luftdruck
     const dp = D.p != null && D.p3 != null ? D.p - D.p3 : null, arrow = dp == null ? "" : dp > .7 ? "↗" : dp < -.7 ? "↘" : "→";
     const pa = D.p != null ? Math.max(-120, Math.min(120, (D.p - 1013) * 4)) : 0;
-    s += box(1, "LUFTDRUCK", `<g transform="translate(200 60)"><path d="M-30 0 A30 30 0 1 1 30 0" class="dial" fill="none"/><text x="-30" y="16" class="tiny" text-anchor="middle">T</text><text x="30" y="16" class="tiny" text-anchor="middle">H</text>
+    s += box(1, X.g.press, `<g transform="translate(200 60)"><path d="M-30 0 A30 30 0 1 1 30 0" class="dial" fill="none"/><text x="-30" y="16" class="tiny" text-anchor="middle">${X.lowHi[0]}</text><text x="30" y="16" class="tiny" text-anchor="middle">${X.lowHi[1]}</text>
       <g transform="rotate(${pa})"><line x1="0" y1="0" x2="0" y2="-26" stroke="#d9481c" stroke-width="3" stroke-linecap="round"/></g><circle r="4" fill="#d9481c"/></g>
-      <text x="14" y="60" class="gv">${f0(D.p)}<tspan class="gu"> hPa ${arrow}</tspan></text>`, dp == null ? "Tendenz wird ermittelt" : `${dp >= 0 ? "+" : ""}${f1(dp)} hPa in 3 h · ${D.p > 1020 ? "Hoch" : D.p < 1005 ? "Tief" : "normal"}`);
+      <text x="14" y="60" class="gv" style="${(fP(D.p) + UN.p).length > 8 ? "font-size:27px" : ""}">${fP(D.p)}<tspan class="gu"> ${UN.p} ${arrow}</tspan></text>`, dp == null ? X.trendWait : `${dp >= 0 ? "+" : "−"}${fPd(Math.abs(dp))} ${UN.p} ${X.inH} · ${D.p > 1020 ? X.high : D.p < 1005 ? X.low : X.normal}`);
     // Feuchte/Taupunkt
-    s += box(2, "FEUCHTE", `<g transform="translate(196 22)"><path d="M0 0 C14 22 22 34 22 46 A22 22 0 0 1 -22 46 C-22 34 -14 22 0 0Z" fill="none" stroke="#4aa8ff" stroke-width="3"/>
+    s += box(2, X.g.hum, `<g transform="translate(196 22)"><path d="M0 0 C14 22 22 34 22 46 A22 22 0 0 1 -22 46 C-22 34 -14 22 0 0Z" fill="none" stroke="#4aa8ff" stroke-width="3"/>
       <clipPath id="dropC"><path d="M0 0 C14 22 22 34 22 46 A22 22 0 0 1 -22 46 C-22 34 -14 22 0 0Z"/></clipPath><rect x="-24" y="${68 - (D.hum ?? 0) * .68}" width="48" height="70" fill="#4aa8ff" opacity=".6" clip-path="url(#dropC)"/></g>
-      <text x="14" y="60" class="gv">${f0(D.hum)}<tspan class="gu"> %</tspan></text>`, `Taupunkt ${f1(D.dew)} °C${D.dew != null && D.t != null && D.dew < 0 && D.t < 3 ? " · Glätte!" : ""}`);
+      <text x="14" y="60" class="gv">${f0(D.hum)}<tspan class="gu"> %</tspan></text>`, `${X.dew} ${fT(D.dew)} ${UN.t}${D.dew != null && D.t != null && D.dew < 0 && D.t < 3 ? " · " + X.icy : ""}`);
     // UV & Wolken
     const uv = D.uv ?? 0, uvc = uv < 3 ? "#5cc85c" : uv < 6 ? "#f2d13b" : uv < 8 ? "#f28c28" : uv < 11 ? "#e53935" : "#8e24aa";
-    s += box(3, "UV & WOLKEN", `<g transform="translate(140 34)">${[...Array(11)].map((_, k) => `<rect x="${k * 9}" y="0" width="7" height="22" rx="2" fill="${k < uv ? uvc : "#efdfcb"}"/>`).join("")}</g>
-      <text x="14" y="60" class="gv">${f1(uv)}<tspan class="gu"> UV</tspan></text>`, `Wolken ${f0(D.cc)} % · ${uv < 3 ? "UV gering" : "Sonnencreme!"}`);
+    s += box(3, X.g.uv, `<g transform="translate(140 34)">${[...Array(11)].map((_, k) => `<rect x="${k * 9}" y="0" width="7" height="22" rx="2" fill="${k < uv ? uvc : "#efdfcb"}"/>`).join("")}</g>
+      <text x="14" y="60" class="gv">${f1(uv)}<tspan class="gu"> UV</tspan></text>`, `${X.clouds} ${f0(D.cc)} % · ${uv < 3 ? X.uvLow : X.uvHigh}`);
     // Sonne
     const now = Date.now(), r = D.st.rise.getTime(), st = D.st.set.getTime(), fr = Math.max(0, Math.min(1, (now - r) / (st - r)));
     const ang = Math.PI * (1 - fr), sx = 200 + Math.cos(ang) * 40, sy = 66 - Math.sin(ang) * 40;
-    s += box(4, "SONNE", `<path d="M160 66 A40 40 0 0 1 240 66" fill="none" stroke="#dcb48a" stroke-width="3" stroke-dasharray="4 5"/><line x1="152" y1="66" x2="248" y2="66" stroke="#dcb48a" stroke-width="2"/>
+    s += box(4, X.g.sun, `<path d="M160 66 A40 40 0 0 1 240 66" fill="none" stroke="#dcb48a" stroke-width="3" stroke-dasharray="4 5"/><line x1="152" y1="66" x2="248" y2="66" stroke="#dcb48a" stroke-width="2"/>
       ${now > r && now < st ? `<circle cx="${sx}" cy="${sy}" r="8" fill="#f5b81c" stroke="#e08a1c" stroke-width="2"/>` : ""}
       <text x="14" y="50" class="gm">↑ ${hm(D.st.rise)}</text><text x="14" y="72" class="gm">↓ ${hm(D.st.set)}</text>`,
-      `${Math.floor(D.dl / 60)} h ${Math.round(D.dl % 60)} min Tag · ${D.dlDiff < 0 ? "−" : "+"}${Math.abs(D.dlDiff).toFixed(1).replace(".", ",")} min`);
+      `${Math.floor(D.dl / 60)} h ${Math.round(D.dl % 60)} min ${X.daylight} · ${D.dlDiff < 0 ? "−" : "+"}${f1(Math.abs(D.dlDiff))} min`);
     // Mond
-    const m = D.moon, k = m.ill, lit = m.waxing ? 1 : -1, rx = Math.abs(1 - 2 * k) * 24;
-    s += box(5, "MOND", `<g transform="translate(212 44) scale(.85)"><circle r="24" fill="#e9dccb" stroke="#d8c3a8" stroke-width="1.5"/>
+    const m = D.moon, k = m.ill, rx = Math.abs(1 - 2 * k) * 24;
+    s += box(5, X.g.moon, `<g transform="translate(212 44) scale(.85)"><circle r="24" fill="#e9dccb" stroke="#d8c3a8" stroke-width="1.5"/>
       <path d="M0 -24 A24 24 0 0 ${m.waxing ? 1 : 0} 0 24 A${rx} 24 0 0 ${k > .5 ? (m.waxing ? 1 : 0) : (m.waxing ? 0 : 1)} 0 -24Z" fill="#f2c14e"/></g>
-      <text x="14" y="60" class="gv">${Math.round(k * 100)}<tspan class="gu"> %</tspan></text>`, `${m.name}, voll in ${Math.round(m.toFull)} T`);
-    void lit;
+      <text x="14" y="60" class="gv">${Math.round(k * 100)}<tspan class="gu"> %</tspan></text>`, `${m.name}, ${X.fullIn} ${Math.round(m.toFull)} ${X.dayAbbr}`);
     return s;
   }
 
   _warnChip(D) {
     if (!D.dwd) return "";
-    const w = D.warns[0], p = D.pre[0];
-    if (!w) { const txt = p ? `DWD · Vorabinfo: ${esc(p.event || "Warnung")}` : "DWD · keine Warnung";
+    const X = S(), w = D.warns[0], p = D.pre[0];
+    if (!w) { const txt = p ? `${X.dwdPre}: ${esc(p.event || X.warning)}` : X.dwdNone;
       return `<g transform="translate(560 34)"><rect width="${p ? 420 : 250}" height="40" rx="8" fill="${p ? "#fff6c4" : "#e3f4e1"}" stroke="${p ? "#e0b400" : "#4caf50"}" stroke-width="2"/>
         <circle cx="20" cy="20" r="7" fill="${p ? "#ffeb3b" : "#4caf50"}"/><text x="36" y="27" font-size="18" font-weight="700" fill="${p ? "#6b5400" : "#2c5e2e"}">${txt}</text></g>`; }
     const dark = w.level === 1;
     return `<g transform="translate(560 34)" class="${w.level >= 2 ? "onair" : ""}"><rect width="520" height="40" rx="8" fill="${WCOL[w.level]}"/>
-      <text x="16" y="28" font-size="19" font-weight="800" fill="${dark ? "#1c2233" : "#fff"}">⚠ DWD STUFE ${w.level}: ${esc((w.event || WLV[w.level]).toUpperCase())}${D.warns.length > 1 ? ` +${D.warns.length - 1}` : ""}</text></g>`;
+      <text x="16" y="28" font-size="19" font-weight="800" fill="${dark ? "#1c2233" : "#fff"}">⚠ ${X.dwdLevel} ${w.level}: ${esc((w.event || X.wl[w.level]).toUpperCase())}${D.warns.length > 1 ? ` +${D.warns.length - 1}` : ""}</text></g>`;
   }
   _warnBanner(D) {
-    const w = D.warns[0]; if (!w) return "";
+    const X = S(), w = D.warns[0]; if (!w) return "";
     const dark = w.level === 1, fg = dark ? "#1c2233" : "#fff";
-    const items = D.warns.map(x => `${esc(x.headline)} · ${x.start ? dhm(x.start) : ""} – ${x.end ? dhm(x.end) : ""} Uhr · ${esc(x.desc)}`).join("     ◆     ");
-    return `<div class="wban" style="background:${WCOL[w.level]};color:${fg}"><b style="color:${WCOL[w.level]};background:${fg}">${w.level >= 3 ? "EILMELDUNG" : "DWD-WARNUNG"}</b><span>${items}</span></div>`;
+    const items = D.warns.map(x => `${esc(x.headline)} · ${x.start ? dhm(x.start) : ""} – ${x.end ? dhm(x.end) : ""}${X.oclock} · ${esc(x.desc)}`).join("     ◆     ");
+    return `<div class="wban" style="background:${WCOL[w.level]};color:${fg}"><b style="color:${WCOL[w.level]};background:${fg}">${w.level >= 3 ? X.breaking : X.dwdWarn}</b><span>${items}</span></div>`;
   }
 
   _render() {
     if (!this._hass || !this.shadowRoot) return;
+    this._setLang();
+    const X = S();
     if (!this._wid || !this._hass.states[this._wid]) {
-      this.shadowRoot.innerHTML = `<ha-card style="padding:16px">🐸 <b>Wetterfrosch TV:</b> Keine Wetter-Entität gefunden${this._c.weather ? ` (${esc(this._c.weather)})` : ""}. Bitte im Karteneditor eine <code>weather.*</code>-Entität auswählen.</ha-card>`;
+      this.shadowRoot.innerHTML = `<ha-card style="padding:16px">🐸 <b>Wetterfrosch TV:</b> ${X.noWeather}${this._c.weather ? ` (${esc(this._c.weather)})` : ""}. ${X.pickWeather}</ha-card>`;
       return;
     }
     const D = this._data(), lvl = this._level(D);
-    this._q = this._quips(D); if (this._qi == null || this._qi >= this._q.length) this._qi = 0;
-    const cond = COND[D.c] || D.c, td = D.today;
-    const ticker = [...D.warns.map(w => `⚠ ${esc(w.headline)} bis ${w.end ? dhm(w.end) : "?"} Uhr`), `☀ Sonnenaufgang ${hm(D.st.rise)} · Sonnenuntergang ${hm(D.st.set)}`, D.out != null ? `🌡 Am Haus gemessen: ${f1(D.out)} °C` : "",
-      D.extra != null ? `🏠 ${esc(D.extraName)}: ${f1(D.extra)} °C` : "", D.pv != null ? `🔆 PV-Leistung gerade: ${D.pv >= 1000 ? f1(D.pv / 1000) + " kW" : f0(D.pv) + " W"}` : "",
-      `💧 Taupunkt ${f1(D.dew)} °C · Feuchte ${f0(D.hum)} %`, `🌙 ${D.moon.name}, ${Math.round(D.moon.ill * 100)} % beleuchtet`,
-      D.nextRain ? `☂ Nächster Regen ab ca. ${hm(new Date(D.nextRain.datetime))} Uhr` : `☂ Kein Regen in den nächsten 24 Stunden`,
-      `🧭 Wind ${f0(D.ws)} km/h aus ${D.wb != null ? DIRL[dir16(D.wb)] : "–"}`, `🐸 Wetterfrosch-Index ${lvl} von 3 – ${["miserabel", "geht so", "ordentlich", "prächtig"][lvl]}`].filter(Boolean).join("     ·     ");
+    this._q = L === "de" ? quipsDe(D) : quipsEn(D); if (this._qi == null || this._qi >= this._q.length) this._qi = 0;
+    const cond = X.cond[D.c] || D.c, td = D.today, tk = X.tk;
+    const ticker = [...D.warns.map(w => `⚠ ${esc(w.headline)} ${tk.until} ${w.end ? dhm(w.end) : "?"}${X.oclock}`), `☀ ${tk.sunrise} ${hm(D.st.rise)} · ${tk.sunset} ${hm(D.st.set)}`,
+      D.out != null ? `🌡 ${tk.measured}: ${fT(D.out)} ${UN.t}` : "",
+      D.extra != null ? `🏠 ${esc(D.extraName)}: ${fT(D.extra)} ${UN.t}` : "", D.pv != null ? `🔆 ${tk.pv}: ${D.pv >= 1000 ? f1(D.pv / 1000) + " kW" : f0(D.pv) + " W"}` : "",
+      `💧 ${X.dew} ${fT(D.dew)} ${UN.t} · ${tk.hum} ${f0(D.hum)} %`, `🌙 ${D.moon.name}, ${Math.round(D.moon.ill * 100)} % ${tk.lit}`,
+      D.nextRain ? `☂ ${tk.nextRain} ${hm(new Date(D.nextRain.datetime))}${X.oclock}` : `☂ ${tk.noRain}`,
+      `🧭 ${tk.wind} ${fW(D.ws)} ${UN.w} ${tk.windFrom} ${D.wb != null ? dirLong(D.wb) : "–"}`, `🐸 ${X.index} ${lvl} ${tk.of} 3 – ${X.idxWords[lvl]}`].filter(Boolean).join("     ·     ");
     this.shadowRoot.innerHTML = `<style>
       :host{display:block}
       .wrap{position:relative;width:100%;overflow:hidden;border-radius:var(--ha-card-border-radius,12px);background:#fde8cc}
@@ -469,21 +590,21 @@ class WetterfroschCard extends HTMLElement {
         <rect x="0" y="780" width="${SW}" height="${SH - 780}" fill="url(#floor)"/>
         <g stroke="#9a6036" stroke-width="2" opacity=".35">${[...Array(13)].map((_, i) => `<line x1="${i * 140 - 100}" y1="780" x2="${i * 170 - 300}" y2="${SH}"/>`).join("")}</g>
         <!-- Kopfzeile -->
-        <g transform="translate(40 30)"><rect width="360" height="48" rx="10" fill="#d0312d"/><text x="18" y="33" font-size="27" font-weight="800" letter-spacing="1" fill="#fff">WETTERFROSCH</text><rect x="276" y="10" width="72" height="28" rx="6" fill="#fff"/><text x="312" y="31" text-anchor="middle" font-size="20" font-weight="800" fill="#d0312d">TV</text></g>
-        <g transform="translate(418 34)" class="onair"><rect width="118" height="40" rx="8" fill="#e8463a"/><circle cx="20" cy="20" r="7" fill="#fff"/><text x="36" y="28" font-size="20" font-weight="800" fill="#fff">ON AIR</text></g>
+        <g transform="translate(40 30)"><rect width="360" height="48" rx="10" fill="#d0312d"/><text x="18" y="33" font-size="27" font-weight="800" letter-spacing="1" fill="#fff" textLength="${L === "de" ? 240 : 236}" lengthAdjust="spacingAndGlyphs">${X.title}</text><rect x="276" y="10" width="72" height="28" rx="6" fill="#fff"/><text x="312" y="31" text-anchor="middle" font-size="20" font-weight="800" fill="#d0312d">TV</text></g>
+        <g transform="translate(418 34)" class="onair"><rect width="118" height="40" rx="8" fill="#e8463a"/><circle cx="20" cy="20" r="7" fill="#fff"/><text x="36" y="28" font-size="20" font-weight="800" fill="#fff">${X.onair}</text></g>
         ${this._warnChip(D)}
-        <text id="clock" x="${SW - 40}" y="66" text-anchor="end" font-size="34" font-weight="700" fill="#c8551f">${new Date().toLocaleTimeString("de-DE")}</text>
-        <text x="${SW - 40}" y="90" text-anchor="end" font-size="16" fill="#7a5c48">${new Date().toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" })} · Ihr Wetter für ${esc(D.loc)}</text>
+        <text id="clock" x="${SW - 40}" y="66" text-anchor="end" font-size="34" font-weight="700" fill="#c8551f">${new Date().toLocaleTimeString(LOC)}</text>
+        <text x="${SW - 40}" y="90" text-anchor="end" font-size="16" fill="#7a5c48">${new Date().toLocaleDateString(LOC, { weekday: "long", day: "numeric", month: "long" })} · ${X.yourWeather} ${esc(D.loc)}</text>
         <!-- Videowand -->
         <g transform="translate(580 110)"><rect x="-14" y="-14" width="988" height="458" rx="14" fill="#5a3d2b" stroke="#e0a56c" stroke-width="4"/>${this._screen(D)}
           <g transform="translate(26 30)"><rect width="400" height="150" rx="16" fill="rgba(255,250,242,.9)"/>
-            <text x="20" y="92" font-size="88" font-weight="800" fill="#3b2a1e">${f1(D.t)}°</text>
-            <text x="22" y="128" font-size="22" fill="#c8551f" font-weight="700">${cond}</text>
-            <text x="384" y="40" text-anchor="end" font-size="17" fill="#7a5c48">gefühlt ${f1(D.feel)}°</text>
-            <text x="384" y="64" text-anchor="end" font-size="17" font-weight="700" fill="#d9481c">↑ ${f0(td.temperature)}°</text><text x="384" y="88" text-anchor="end" font-size="17" font-weight="700" fill="#2f7fd0">↓ ${f0(td.templow)}°</text></g></g>
+            <text x="20" y="92" font-size="88" font-weight="800" fill="#3b2a1e">${fT(D.t)}°</text>
+            <text x="22" y="128" font-size="22" fill="#c8551f" font-weight="700">${esc(cond)}</text>
+            <text x="384" y="40" text-anchor="end" font-size="17" fill="#7a5c48">${X.feels} ${fT(D.feel)}°</text>
+            <text x="384" y="64" text-anchor="end" font-size="17" font-weight="700" fill="#d9481c">↑ ${fT0(td.temperature)}°</text><text x="384" y="88" text-anchor="end" font-size="17" font-weight="700" fill="#2f7fd0">↓ ${fT0(td.templow)}°</text></g></g>
         <!-- Prognose-Grafiken -->
-        <g transform="translate(580 570)"><rect width="600" height="270" rx="16" class="gbox"/><text x="20" y="32" class="gt">NÄCHSTE 24 STUNDEN</text><g transform="translate(10 10)">${this._hourlyPanel(D)}</g></g>
-        <g transform="translate(1196 570)"><rect width="364" height="270" rx="16" class="gbox"/><text x="20" y="32" class="gt">5-TAGE-TREND</text><g transform="translate(2 14)">${this._dailyPanel(D)}</g></g>
+        <g transform="translate(580 570)"><rect width="600" height="270" rx="16" class="gbox"/><text x="20" y="32" class="gt">${X.next24}</text><g transform="translate(10 10)">${this._hourlyPanel(D)}</g></g>
+        <g transform="translate(1196 570)"><rect width="364" height="270" rx="16" class="gbox"/><text x="20" y="32" class="gt">${X.trend5}</text><g transform="translate(2 14)">${this._dailyPanel(D)}</g></g>
         <!-- Kaffee & fallende Karte -->
         <g transform="translate(470 770)"><rect x="-30" y="0" width="60" height="10" fill="#555"/><rect x="-6" y="10" width="12" height="70" fill="#444"/>
           <path d="M-16 -36 L16 -36 L13 0 L-13 0Z" fill="#f4f1ea"/><path d="M16 -28 Q30 -24 16 -12" fill="none" stroke="#f4f1ea" stroke-width="5"/><text x="0" y="-12" text-anchor="middle" font-size="12">🐸</text>
@@ -494,43 +615,52 @@ class WetterfroschCard extends HTMLElement {
         <!-- Instrumente -->
         <g transform="translate(0 850)">${this._gauges(D)}</g>
       </svg>
-      <div class="bubble"><span id="quip" class="in">${this._q[this._qi] || "Moment … wo ist mein Text?"}</span></div>
+      <div class="bubble"><span id="quip" class="in">${esc(this._q[this._qi] || X.noScript)}</span></div>
       ${this._warnBanner(D)}
-      <div class="ticker"><b>WETTER-TICKER</b><span>${ticker}</span><a class="copy" href="${COPY_URL}" target="_blank" rel="noopener">${COPYRIGHT}</a></div>
+      <div class="ticker"><b>${X.ticker}</b><span>${ticker}</span><a class="copy" href="${COPY_URL}" target="_blank" rel="noopener">${COPYRIGHT}</a></div>
     </div></div>`;
     this._scale();
   }
 }
-const SCHEMA = [
+
+/* ---------- Karteneditor / card editor ---------- */
+const ED = {
+  de: { sensors: "Eigene Sensoren (optional)", dwd: "DWD-Unwetterwarnungen (optional, nur Deutschland)",
+    weather: "Wetter-Entität", location_name: "Ortsname (leer = Name aus Home Assistant)", language: "Sprache",
+    outdoor_temperature: "Eigener Außentemperatur-Sensor", extra_temperature: "Zusätzlicher Temperatur-Sensor (z. B. Dachboden, Gewächshaus)",
+    extra_temperature_name: "Bezeichnung für den zusätzlichen Sensor", pv_power: "PV-Leistung (W oder kW)",
+    warning_level: "DWD – Aktuelle Warnstufe", prewarning_level: "DWD – Vorwarnstufe", auto: "Automatisch (Profilsprache)" },
+  en: { sensors: "Your own sensors (optional)", dwd: "DWD severe weather warnings (optional, Germany only)",
+    weather: "Weather entity", location_name: "Location name (empty = name from Home Assistant)", language: "Language",
+    outdoor_temperature: "Your own outdoor temperature sensor", extra_temperature: "Additional temperature sensor (e.g. attic, greenhouse)",
+    extra_temperature_name: "Name for the additional sensor", pv_power: "Solar power (W or kW)",
+    warning_level: "DWD – current warning level", prewarning_level: "DWD – advance warning level", auto: "Automatic (profile language)" },
+};
+const schema = E => [
   { name: "weather", required: true, selector: { entity: { filter: { domain: "weather" } } } },
   { name: "location_name", selector: { text: {} } },
-  { type: "expandable", name: "", title: "Eigene Sensoren (optional)", schema: [
+  { name: "language", selector: { select: { mode: "dropdown", options: [{ value: "auto", label: E.auto }, { value: "de", label: "Deutsch" }, { value: "en", label: "English" }] } } },
+  { type: "expandable", name: "", title: E.sensors, schema: [
     { name: "outdoor_temperature", selector: { entity: { filter: { domain: "sensor", device_class: "temperature" } } } },
     { name: "extra_temperature", selector: { entity: { filter: { domain: "sensor", device_class: "temperature" } } } },
     { name: "extra_temperature_name", selector: { text: {} } },
     { name: "pv_power", selector: { entity: { filter: { domain: "sensor", device_class: "power" } } } },
   ] },
-  { type: "expandable", name: "", title: "DWD-Unwetterwarnungen (optional, nur Deutschland)", schema: [
+  { type: "expandable", name: "", title: E.dwd, schema: [
     { name: "warning_level", selector: { entity: { filter: { domain: "sensor", integration: "dwd_weather_warnings" } } } },
     { name: "prewarning_level", selector: { entity: { filter: { domain: "sensor", integration: "dwd_weather_warnings" } } } },
   ] },
 ];
-const LABELS = {
-  weather: "Wetter-Entität", location_name: "Ortsname (leer = Name aus Home Assistant)",
-  outdoor_temperature: "Eigener Außentemperatur-Sensor", extra_temperature: "Zusätzlicher Temperatur-Sensor (z. B. Dachboden, Gewächshaus)",
-  extra_temperature_name: "Bezeichnung für den zusätzlichen Sensor", pv_power: "PV-Leistung (W oder kW)",
-  warning_level: "DWD – Aktuelle Warnstufe", prewarning_level: "DWD – Vorwarnstufe",
-};
 class WetterfroschCardEditor extends HTMLElement {
   setConfig(c) { this._c = Object.assign({}, c); this._draw(); }
   set hass(h) { this._hass = h; this._draw(); }
   _draw() {
     if (!this._hass || !this._c) return;
+    const E = ED[resolveLang({ language: "auto" }, this._hass)];
     if (!this._form) {
       this._form = document.createElement("ha-form");
-      this._form.computeLabel = s => LABELS[s.name] || s.title || s.name;
       this._form.addEventListener("value-changed", e => {
-        const v = Object.fromEntries(Object.entries(e.detail.value).filter(([, x]) => x !== "" && x != null));
+        const v = Object.fromEntries(Object.entries(e.detail.value).filter(([k, x]) => x !== "" && x != null && !(k === "language" && x === "auto")));
         this._c = Object.assign({ type: this._c.type }, v);
         this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: this._c }, bubbles: true, composed: true }));
       });
@@ -539,7 +669,8 @@ class WetterfroschCardEditor extends HTMLElement {
       foot.innerHTML = `Wetterfrosch TV ${VERSION} · <a href="${COPY_URL}" target="_blank" rel="noopener">${COPYRIGHT}</a>`;
       this.append(this._form, foot);
     }
-    this._form.hass = this._hass; this._form.schema = SCHEMA; this._form.data = this._c;
+    this._form.computeLabel = s => E[s.name] || s.title || s.name;
+    this._form.hass = this._hass; this._form.schema = schema(E); this._form.data = Object.assign({ language: "auto" }, this._c);
   }
 }
 if (!customElements.get("wetterfrosch-card")) customElements.define("wetterfrosch-card", WetterfroschCard);
@@ -547,7 +678,7 @@ if (!customElements.get("wetterfrosch-card-editor")) customElements.define("wett
 window.customCards = window.customCards || [];
 if (!window.customCards.some(c => c.type === "wetterfrosch-card"))
   window.customCards.push({ type: "wetterfrosch-card", name: "Wetterfrosch TV", preview: true,
-    description: "Ein zerstreuter Laubfrosch moderiert Ihr Wetter – mit Prognose, Messinstrumenten und optionalen DWD-Warnungen.",
-    documentationURL: COPY_URL });
+    description: "Ein zerstreuter Laubfrosch moderiert Ihr Wetter / A scatterbrained tree frog presents your weather – Deutsch & English.",
+    documentationURL: "https://github.com/Andlerg/wetterfrosch-card" });
 console.info(`%c 🐸 WETTERFROSCH TV %c ${VERSION} · ${COPYRIGHT} `, "background:#d0312d;color:#fff;font-weight:700", "background:#ffd34d;color:#1c2233");
 })();
